@@ -43,3 +43,8 @@ python tools/play.py <debug.apk> <release.apk> out   # 에뮬레이터에서 손
 ```
 
 `tools/play.py`는 낭독기에게 알려 주는 별의 자리와 숫자를 읽어, 마주 보는 쌍·가로지르는 쌍·하나뿐인 답을 스스로 다시 구하고 그 답을 손으로 하듯 눌러 넣습니다.
+
+## 그림
+
+- 앱 아이콘은 `art/icon-1024.png`(Codex 이미지 생성으로 그린 원본)를 `res/drawable-nodpi/ic_art.webp`로 맞춰 넣은 것입니다. 벡터 `ic_fg.xml`은 테마 아이콘(단색)용으로 남겨 두었습니다.
+- 게임 안의 그림은 코드로 그립니다(`ui/Draw.kt`).

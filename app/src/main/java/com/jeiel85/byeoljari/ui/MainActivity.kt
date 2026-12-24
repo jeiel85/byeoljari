@@ -106,7 +106,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { sound.release(); super.onDestroy() }
 }
 
-private val WORDS = listOf("별은 이어질 때 이름을 얻어요.", "한 줄씩이면 충분해요.", "멀리 있는 별도 줄 하나면 닿아요.", "오늘 밤 하늘이 조금 더 가까워졌어요.", "천천히 이어도 별은 기다려 줘요.")
 private val COUNT = listOf("줄 없음", "한 줄", "두 줄")
 
 private class Mote(var at: Offset, val speed: Offset, var life: Float, val size: Float, val beat: Float)
@@ -252,7 +251,7 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
         AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).padding(top = if (wide && h / px >= 320) 60.dp else 0.dp).fillMaxWidth(side), enter = slideInVertically { it / 2 } + fadeIn()) {
             Column(Modifier.onSizeChanged { panel = it.height }.verticalScroll(rememberScrollState()).background(night.high.copy(alpha = .88f)).padding(24.dp)) {
                 Text("별 ${sky.stars.size}개가\n하나로 이어졌어요", color = night.ink, fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                Text("줄 ${sky.answer.sum()}개로 별자리를 그렸어요. " + WORDS[sky.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = night.ink, fontSize = 16.sp)
+                Text("줄 ${sky.answer.sum()}개로 별자리를 그렸어요.", Modifier.padding(top = 8.dp, bottom = 20.dp), color = night.ink, fontSize = 16.sp)
                 Button(next, Modifier.widthIn(max = 360.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(night.ink, night.high)) { Text("다음 밤하늘로", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }
