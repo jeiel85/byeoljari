@@ -26,13 +26,16 @@ class Sky(val number: Int) {
     /** Whether that is the only way to draw it, and how many makings it took. */
     val single: Boolean
     val makings: Int
+    /** How many steps the counting of ways took over all makings: it is bounded, so that no number can hold the game up. */
+    val counted: Int
+    private var steps = 0
 
     init {
         val want = if (number <= 3) 4 + number else (6 + number * 2 / 3).coerceAtMost(wide * tall / 3)
         var made: Made? = null; var one = false; var turn = 0
         // Most skies come out with one way at the first or second making; after forty the last is kept whatever it is.
         while (!one && turn < 40) { made = make(Random(number * 7919L + 127 + turn * 31L), want); one = ways(made, 2) == 1; turn++ }
-        stars = made!!.stars; links = made.links; crossing = made.crossing; of = made.of; answer = made.answer; single = one; makings = turn
+        stars = made!!.stars; links = made.links; crossing = made.crossing; of = made.of; answer = made.answer; single = one; makings = turn; counted = steps
     }
 
     private class Made(val stars: List<Star>, val links: List<Link>, val crossing: List<List<Int>>, val of: List<List<Int>>, val answer: IntArray)
@@ -76,8 +79,9 @@ class Sky(val number: Int) {
         return Made(cells.mapIndexed { k, c -> Star(c % wide, c / wide, need[k]) }, links, crossing, cells.indices.map { k -> links.indices.filter { links[it].a == k || links[it].b == k } }, answer)
     }
 
-    /** In how many ways the sky [made] can be drawn, counted no further than [most]. */
+    /** In how many ways the sky [made] can be drawn, counted no further than [most]. A sky that takes more than [BUDGET] steps to count is taken as having too many. */
     private fun ways(made: Made, most: Int): Int {
+        val end = steps + BUDGET
         val n = made.stars.size; val lines = IntArray(made.links.size); val sum = IntArray(n); val open = IntArray(n) { made.of[it].size }
         fun hangs(): Boolean {
             val seen = BooleanArray(n); val todo = ArrayDeque(listOf(0)); seen[0] = true; var count = 1
@@ -85,6 +89,7 @@ class Sky(val number: Int) {
             return count == n
         }
         fun go(l: Int): Int {
+            if (++steps > end) return most
             if (l == lines.size) return if (hangs()) 1 else 0
             val link = made.links[l]; var found = 0
             open[link.a]--; open[link.b]--
@@ -105,5 +110,5 @@ class Sky(val number: Int) {
         return go(0)
     }
 
-    private companion object { const val FREE = -1; const val ACROSS = -2; const val DOWN = -3 }
+    private companion object { const val FREE = -1; const val ACROSS = -2; const val DOWN = -3; const val BUDGET = 40_000 }
 }

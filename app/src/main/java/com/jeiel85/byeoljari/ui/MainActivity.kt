@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -126,6 +127,9 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
     var nudge by remember { mutableFloatStateOf(1f) }
     var telling by remember { mutableStateOf("") }
     var told by remember { mutableIntStateOf(0) }
+    // How tall the panel of a drawn sky is, and how far the sky has moved up out of its way.
+    var panel by remember { mutableIntStateOf(0) }
+    var rise by remember { mutableFloatStateOf(if (linking.done) 1f else 0f) }
     LaunchedEffect(told) { if (told > 0) { delay(3500); telling = "" } }
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -136,9 +140,13 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
         val side = if (wide) maxOf(.42f, 300 * px / w).coerceAtMost(.62f) else 1f
         val area = if (wide) Rect(gap, gap, w * (1f - side), h - gap) else Rect(gap, bar + 8 * px, w - gap, h - bar - 20 * px)
         val chart = remember(w, h) { Chart(sky, area, 84 * px) }
+        // Where the drawn sky stands: above the panel, where the panel would lie over it and leaves room enough.
+        val above = remember(w, h, panel) { if (!wide && panel > 0 && h - panel - bar - 16 * px >= area.height * .45f) Chart(sky, Rect(gap, bar + 8 * px, w - gap, h - panel - 8 * px), 84 * px) else null }
 
         /** Taps [link]: one line more, or none after two. A link barred by a line across it shows that it is, and says so. */
         fun tap(link: Int): Boolean {
+            // The last line is still being drawn: a tap then is not a line that cannot be.
+            if (linking.done) return false
             val before = linking.at(link)
             if (!linking.tap(link)) { refused = link; nudge = 0f; telling = "줄은 다른 줄을 가로지를 수 없어요"; told++; version++; sound.tok(.1f); return false }
             version++; telling = ""
@@ -155,16 +163,17 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
             var last = 0L
             while (true) withFrameNanos { t ->
                 val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(.04f); last = t
-                var busy = false
+                var drawing = false; var busy = false
                 for (l in shown.indices) {
                     val goal = linking.at(l).toFloat(); if (shown[l] == goal) continue
-                    busy = true; shown[l] = if (shown[l] < goal) minOf(goal, shown[l] + dt / .16f) else maxOf(goal, shown[l] - dt / .1f)
+                    drawing = true; shown[l] = if (shown[l] < goal) minOf(goal, shown[l] + dt / .16f) else maxOf(goal, shown[l] - dt / .1f)
                 }
                 for (s in swell.indices) if (swell[s] > 0f) { busy = true; swell[s] = maxOf(0f, swell[s] - dt / .4f) }
                 if (nudge < 1f) nudge = (nudge + dt / .7f).coerceAtMost(1f)
                 // The sky is drawn anew only while something in it moves.
-                if (busy || finished || motes.isNotEmpty() || nudge < 1f) time += dt
-                if (!finished && linking.done && !busy) { finished = true; sound.bowl(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                if (drawing || busy || finished || motes.isNotEmpty() || nudge < 1f) time += dt
+                if (!finished && linking.done && !drawing) { finished = true; sound.bowl(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                if (finished && rise < 1f) rise = (rise + dt / .6f).coerceAtMost(1f)
                 motes.removeAll { f -> f.at += f.speed * dt; f.life -= dt * .14f; f.life <= 0 }
                 if (finished && motes.size < 22 && Random.nextFloat() < dt * 4) motes += Mote(Offset(Random.nextFloat() * w, h * (.05f + Random.nextFloat() * .75f)), Offset((Random.nextFloat() - .5f) * 14 * px, (4 + Random.nextFloat() * 10) * px), 1f, (1.4f + Random.nextFloat() * 1.8f) * px, Random.nextFloat() * 6f)
             }
@@ -174,7 +183,7 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
         val saying = if (finished) "${sky.number}번째 밤하늘의 별자리를 다 이었어요" else "${sky.number}번째 밤하늘, 별 ${sky.stars.size}개 가운데 ${filled}개가 줄을 다 가졌어요"
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = saying }.pointerInput(w, h) {
             awaitEachGesture {
-                val down = awaitFirstDown(); if (finished) return@awaitEachGesture
+                val down = awaitFirstDown(); if (finished || linking.done) return@awaitEachGesture
                 down.consume(); var taken = false; var up = down.position
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -193,8 +202,9 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
             time; version
             val lit = if (finished) .75f + .25f * sin(time * 1.6f) else 0f
             heaven(night, sky.number, if (finished) time else -1f)
-            for (l in sky.links.indices) thread(chart, l, shown[l], night, if (l == refused && nudge < 1f) (1f - nudge) * (.6f + .4f * abs(sin(nudge * 12f))) else 0f, lit)
-            for (s in sky.stars.indices) body(chart, s, linking.has(s), night, swell[s], lit)
+            val seen = if (above != null && rise > 0f) chart.towards(above, rise * rise * (3 - 2 * rise)) else chart
+            for (l in sky.links.indices) thread(seen, l, shown[l], night, if (l == refused && nudge < 1f) (1f - nudge) * (.6f + .4f * abs(sin(nudge * 12f))) else 0f, lit)
+            for (s in sky.stars.indices) body(seen, s, linking.has(s), night, swell[s], lit)
             for (f in motes) { val a = (f.life * 3).coerceAtMost(1f); drawCircle(night.star.copy(alpha = .8f * a), f.size * (.75f + .25f * sin(time * 3f + f.beat)), f.at + Offset(sin(time * 1.1f + f.beat) * 5 * px, 0f)) }
         }
         // The sky as a screen reader meets it: every star with the lines it wants and has, and every pair of stars that can be linked, with its lines.
@@ -239,8 +249,8 @@ private fun Play(linking: Linking, sound: Sound, soundOn: Boolean, setSound: () 
             }
         }
         // On a wide screen the panel stays under the top bar, so the sound and album buttons can still be pressed; a window too low for both gives the panel all of its height.
-        AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).padding(top = if (wide && h / px >= 360) 60.dp else 0.dp).fillMaxWidth(side), enter = slideInVertically { it / 2 } + fadeIn()) {
-            Column(Modifier.verticalScroll(rememberScrollState()).background(night.high.copy(alpha = .88f)).padding(24.dp)) {
+        AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).padding(top = if (wide && h / px >= 320) 60.dp else 0.dp).fillMaxWidth(side), enter = slideInVertically { it / 2 } + fadeIn()) {
+            Column(Modifier.onSizeChanged { panel = it.height }.verticalScroll(rememberScrollState()).background(night.high.copy(alpha = .88f)).padding(24.dp)) {
                 Text("별 ${sky.stars.size}개가\n하나로 이어졌어요", color = night.ink, fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
                 Text("줄 ${sky.answer.sum()}개로 별자리를 그렸어요. " + WORDS[sky.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = night.ink, fontSize = 16.sp)
                 Button(next, Modifier.widthIn(max = 360.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(night.ink, night.high)) { Text("다음 밤하늘로", fontSize = 17.sp, fontWeight = FontWeight.Bold) }

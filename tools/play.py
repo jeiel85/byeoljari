@@ -221,9 +221,10 @@ def helped(times, what):
         m = len(steps()); press(bulb, lambda: len(steps()) > m or "다음 밤하늘로" in screen(), f"{what}: help drew pair {k + 1}", 10)
     return times
 for number_, wide, tall in ((2, 5, 5), (5, 6, 7), (13, 7, 8), (21, 7, 9), (30, 7, 9), (44, 7, 9)):
-    start(number_); stars, pairs, at, sol = read(f"sky {number_}", wide, tall); helped(6, f"sky {number_}"); time.sleep(.8)
-    v = lines(); drawn = [l for l in range(len(pairs)) if sol[l]][:6]
-    check(v is not None and all(v[l] == (sol[l] if l in drawn else 0) for l in range(len(pairs))), f"help drew the first six pairs of sky {number_} as they are in the one way worked out here")
+    # Six pairs by help, or on the smallest skies all but one of them: the last one would end the sky.
+    start(number_); stars, pairs, at, sol = read(f"sky {number_}", wide, tall); drawn = [l for l in range(len(pairs)) if sol[l]]; drawn = drawn[:min(6, len(drawn) - 1)]
+    helped(len(drawn), f"sky {number_}"); time.sleep(.8); v = lines()
+    check(v is not None and all(v[l] == (sol[l] if l in drawn else 0) for l in range(len(pairs))), f"help drew the first {len(drawn)} pairs of sky {number_} as they are in the one way worked out here")
     shot(f"sky-{number_:02d}")
 # Help alone draws a sky.
 start(3); made = helped(30, "sky 3")

@@ -85,6 +85,8 @@ class CoreTest {
             assertTrue("sky $n", sky.single); assertEquals("sky $n", 1, found.size)
             assertEquals("sky $n: the one way is the way it was made", sky.answer.toList(), found[0].toList())
         }
+        // Further on the skies still come out with one way, after a few makings at most, and the counting stays far below its bound.
+        for (n in 61..600) { val sky = Sky(n); assertTrue("sky $n", sky.single && sky.makings <= 20 && sky.counted < 10_000) }
     }
 
     @Test fun aTapAddsALineUpToTwoAndThenTakesBothAway() {

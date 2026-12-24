@@ -29,10 +29,13 @@ private val OVER = Color(0xFFFF8A80)
 private fun numerals() = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
 private val shared = numerals()
 
-/** Where the stars of [sky] stand within [area], no cell of the grid wider than [most]. */
-class Chart(val sky: Sky, area: Rect, most: Float) {
-    val cell = minOf(area.width / sky.wide, area.height / sky.tall, most)
-    private val origin = Offset(area.center.x - cell * sky.wide / 2, area.center.y - cell * sky.tall / 2)
+/** Where the stars of [sky] stand: on a grid of cells [cell] wide whose top left corner is [origin]. */
+class Chart private constructor(val sky: Sky, val cell: Float, private val origin: Offset) {
+    /** The grid in the middle of [area], no cell of it wider than [most]. A split screen can leave no room at all; the cells are then small, never of no size. */
+    constructor(sky: Sky, area: Rect, most: Float) : this(sky, minOf(area.width / sky.wide, area.height / sky.tall, most).coerceAtLeast(4f), area)
+    private constructor(sky: Sky, cell: Float, area: Rect) : this(sky, cell, Offset(area.center.x - cell * sky.wide / 2, area.center.y - cell * sky.tall / 2))
+    /** This chart on its way to [other], [t] of the way there. */
+    fun towards(other: Chart, t: Float) = Chart(sky, cell + (other.cell - cell) * t, origin + (other.origin - origin) * t)
     /** How far from its middle a star reaches. */
     val reach = cell * .3f
 
